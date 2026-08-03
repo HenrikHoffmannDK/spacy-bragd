@@ -1,8 +1,9 @@
 # spacy-bragd
 
 Faroese morphological tagger components for [spaCy](https://spacy.io),
-wrapping the [Setur/BRAGD](https://huggingface.co/Setur/BRAGD) XLM-R
-token-classification model.
+wrapping the [BRAGD](https://github.com/Maltoknidepilin/BRAGD) XLM-R
+token-classification model ([Setur/BRAGD](https://huggingface.co/Setur/BRAGD)
+on Hugging Face).
 
 The package ships two pipeline components:
 
@@ -19,7 +20,7 @@ available automatically once the package is installed — no import required.
 ## Installation
 
 ```bash
-pip install spacy-bragd
+pip install git+https://github.com/HenrikHoffmannDK/spacy-bragd
 ```
 
 The `Setur/BRAGD` model weights and `tag_mappings.json` are downloaded from
@@ -39,6 +40,8 @@ for token in doc:
     print(token.text, token.tag_, token.pos_, token.morph)
 ```
 
+Both components register automatically via spaCy entry points, so no import of
+this package is needed. Requires spaCy 3.8+ (includes the `fo` language class).
 The tagger loads on GPU if available (`cuda`), otherwise on CPU.
 
 ## Config

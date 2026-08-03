@@ -38,8 +38,7 @@ dev = ["pytest>=8"]
 
 [project.urls]
 Homepage = "https://huggingface.co/Setur/BRAGD"
-# TODO: set the real repository URL
-Repository = "https://github.com/Setur/spacy-bragd"
+Repository = "https://github.com/HenrikHoffmannDK/spacy-bragd"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
