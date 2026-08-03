@@ -1,0 +1,3 @@
+[spacy_factories]
+bragd_tagger = spacy_bragd.bragd_tagger:BragdTagger
+fo_case_fix = spacy_bragd.fo_case_fix:fo_case_fix
