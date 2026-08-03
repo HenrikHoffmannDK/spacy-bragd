@@ -28,6 +28,77 @@ extensions = [
 for ext in extensions:
     Token.set_extension(ext, default=None, force=True)
 
+# 2. BRAGD Morphological Feature Structure
+#
+# Every BRAGD tag vector is 73 binary dimensions organised into 14 one-hot
+# groups. The group order and bit ranges below match the BRAGD documentation:
+# https://github.com/Maltoknidepilin/BRAGD#feature-structure-73-dimensions
+FEATURE_GROUPS = {
+    "word_class": ["S", "A", "P", "N", "V", "L", "D", "C", "F", "X", "T", "W", "K", "M", "R"],  # bits 0-14
+    "subcategory": ["D", "B", "E", "I", "P", "Q", "N", "G", "R", "X", "S", "C", "O", "T", "s"],  # bits 15-29
+    "gender": ["M", "F", "N", "g"],  # bits 30-33
+    "number": ["S", "P", "n"],  # bits 34-36
+    "case": ["N", "A", "D", "G", "c"],  # bits 37-41
+    "article": ["A", "a"],  # bits 42-43
+    "proper_noun": ["P", "r"],  # bits 44-45
+    "degree": ["P", "C", "S", "A", "d"],  # bits 46-50
+    "declension": ["S", "W", "e"],  # bits 51-53
+    "mood": ["I", "M", "N", "S", "P", "E", "U"],  # bits 54-60
+    "voice": ["A", "M", "v"],  # bits 61-63
+    "tense": ["P", "A", "t"],  # bits 64-66
+    "person": ["1", "2", "3", "p"],  # bits 67-70
+    "definiteness": ["D", "I"],  # bits 71-72
+}
+
+# Flat label per bit position, plus the start bit of every group (derived).
+FEATURE_COLUMNS: list[str] = []
+_FEATURE_OFFSETS: dict[str, int] = {}
+for _group, _labels in FEATURE_GROUPS.items():
+    _FEATURE_OFFSETS[_group] = len(FEATURE_COLUMNS)
+    FEATURE_COLUMNS.extend(_labels)
+assert len(FEATURE_COLUMNS) == 73, f"BRAGD vectors have 73 bits, got {len(FEATURE_COLUMNS)}"
+
+# The 15 word-class bits are one-hot in the documented order: Noun, Adjective,
+# Pronoun, Number, Verb, Participle, Adverb, Conjunction, Foreign, Unanalyzed,
+# Abbreviation, Web/Email, Punctuation, Symbol, Article.
+WORD_CLASS_MAP = {
+    0: "NOUN",
+    1: "ADJ",
+    2: "PRON",
+    3: "NUM",
+    4: "VERB",
+    5: "VERB",
+    6: "ADV",
+    7: "CCONJ",
+    8: "X",
+    9: "X",
+    10: "X",
+    11: "X",
+    12: "PUNCT",
+    13: "SYM",
+    14: "DET",
+}
+
+# Readable Mapping Dictionary
+READABLE = {
+    "gender": {"M": "masc", "F": "fem", "N": "neut", "g": "common"},
+    "number": {"S": "sing", "P": "plur", "n": "none"},
+    "case": {"N": "nom", "A": "acc", "D": "dat", "G": "gen", "c": "none"},
+    "mood": {
+        "I": "inf",
+        "M": "imp",
+        "N": "ind",
+        "S": "subj",
+        "P": "part",
+        "E": "indic",
+        "U": "supine",
+    },
+    "tense": {"P": "pres", "A": "past", "t": "none"},
+    "person": {"1": "1st", "2": "2nd", "3": "3rd", "p": "none"},
+    "voice": {"A": "act", "M": "mid"},
+    "definiteness": {"D": "def", "I": "ind"},
+}
+
 
 @Language.factory("bragd_tagger")
 class BragdTagger:
@@ -40,120 +111,11 @@ class BragdTagger:
         )
         self.model.eval()
 
-        # 73-bit Feature Labels
-        self.FEATURE_COLUMNS = [
-            "S",
-            "A",
-            "P",
-            "N",
-            "V",
-            "L",
-            "D",
-            "C",
-            "F",
-            "X",
-            "T",
-            "W",
-            "K",
-            "M",
-            "R",
-            "D",
-            "B",
-            "E",
-            "I",
-            "P",
-            "Q",
-            "N",
-            "G",
-            "R",
-            "X",
-            "S",
-            "C",
-            "O",
-            "T",
-            "s",
-            "M",
-            "F",
-            "N",
-            "g",
-            "S",
-            "P",
-            "n",
-            "N",
-            "A",
-            "D",
-            "G",
-            "c",
-            "A",
-            "a",
-            "P",
-            "r",
-            "P",
-            "C",
-            "S",
-            "A",
-            "d",
-            "S",
-            "W",
-            "e",
-            "I",
-            "M",
-            "N",
-            "S",
-            "P",
-            "E",
-            "U",
-            "A",
-            "M",
-            "v",
-            "P",
-            "A",
-            "t",
-            "1",
-            "2",
-            "3",
-            "p",
-            "D",
-            "I",
-        ]
-
-        self.WORD_CLASS_MAP = {
-            0: "NOUN",
-            1: "ADJ",
-            2: "PRON",
-            3: "NUM",
-            4: "VERB",
-            5: "VERB",
-            6: "ADV",
-            7: "CCONJ",
-            8: "X",
-            9: "X",
-            10: "X",
-            11: "X",
-            12: "PUNCT",
-            13: "SYM",
-            14: "DET",
-        }
-
-        # Readable Mapping Dictionary
-        self.READABLE = {
-            "gender": {"M": "masc", "F": "fem", "N": "neut", "g": "common"},
-            "number": {"S": "sing", "P": "plur", "n": "none"},
-            "case": {"N": "nom", "A": "acc", "D": "dat", "G": "gen", "c": "none"},
-            "mood": {
-                "I": "inf",
-                "M": "imp",
-                "N": "ind",
-                "S": "subj",
-                "P": "part",
-                "E": "indic",
-                "U": "supine",
-            },
-            "tense": {"P": "pres", "A": "past", "t": "none"},
-            "person": {"1": "1st", "2": "2nd", "3": "3rd", "p": "none"},
-            "voice": {"A": "act", "M": "mid"},
-            "definiteness": {"D": "def", "I": "ind"},
-        }
+        # Feature tables are immutable module-level data; they are kept as
+        # instance attributes for backwards compatibility.
+        self.FEATURE_COLUMNS = FEATURE_COLUMNS
+        self.WORD_CLASS_MAP = WORD_CLASS_MAP
+        self.READABLE = READABLE
 
         # Load standard tag mappings
         map_path = hf_hub_download(model_name, "tag_mappings.json")
@@ -172,12 +134,14 @@ class BragdTagger:
             vectors.append([float(x.strip()) for x in clean.split(",") if x.strip()])
         self.tag_tensor = torch.tensor(vectors, dtype=torch.float32)
 
-    def _get_feat_val(self, bin_vec, attr, start, end):
-        segment = bin_vec[start : end + 1]
+    def _get_feat_val(self, bin_vec, attr):
+        start = _FEATURE_OFFSETS[attr]
+        labels = FEATURE_GROUPS[attr]
+        segment = bin_vec[start : start + len(labels)]
         if 1 in segment:
             # Find the first index that has a 1
             idx_in_segment = segment.index(1)
-            label = self.FEATURE_COLUMNS[start + idx_in_segment]
+            label = labels[idx_in_segment]
 
             category_map = self.READABLE.get(attr, {})
             return category_map.get(label, label)
@@ -240,7 +204,7 @@ class BragdTagger:
 
                 bin_vec = (self.tag_tensor[best_tag_idx] > 0.5).int().tolist()
 
-                wc_bits = bin_vec[:15]
+                wc_bits = bin_vec[: len(FEATURE_GROUPS["word_class"])]
                 if 1 in wc_bits:
                     token.pos_ = self.WORD_CLASS_MAP.get(wc_bits.index(1), "X")
 
@@ -267,9 +231,9 @@ class BragdTagger:
                 # --- Feature Extraction ---
                 # Nominals (Noun, Adj, Pron, Num, Participle)
                 if pc in ["S", "A", "P", "R", "N", "L"] or (pc == "A" and sc == "P"):
-                    g = self._get_feat_val(bin_vec, "gender", 30, 33)
-                    n = self._get_feat_val(bin_vec, "number", 34, 36)
-                    c = self._get_feat_val(bin_vec, "case", 37, 41)
+                    g = self._get_feat_val(bin_vec, "gender")
+                    n = self._get_feat_val(bin_vec, "number")
+                    c = self._get_feat_val(bin_vec, "case")
                     if g:
                         morph_dict["Gender"] = g.capitalize()
                     if n:
@@ -277,21 +241,21 @@ class BragdTagger:
                     if c:
                         morph_dict["Case"] = c.capitalize()
 
-                    d = self._get_feat_val(bin_vec, "definiteness", 71, 72)
+                    d = self._get_feat_val(bin_vec, "definiteness")
                     if d:
                         morph_dict["Definite"] = d.capitalize()
 
                     if pc == "P":  # Person for Pronouns
-                        p = self._get_feat_val(bin_vec, "person", 67, 70)
+                        p = self._get_feat_val(bin_vec, "person")
                         if p:
                             morph_dict["Person"] = p
 
                 # Finite Verbs
                 elif pc == "V":
-                    m = self._get_feat_val(bin_vec, "mood", 54, 60)
-                    t = self._get_feat_val(bin_vec, "tense", 64, 66)
-                    n = self._get_feat_val(bin_vec, "number", 34, 36)
-                    p = self._get_feat_val(bin_vec, "person", 67, 70)
+                    m = self._get_feat_val(bin_vec, "mood")
+                    t = self._get_feat_val(bin_vec, "tense")
+                    n = self._get_feat_val(bin_vec, "number")
+                    p = self._get_feat_val(bin_vec, "person")
                     if m:
                         morph_dict["Mood"] = m.capitalize()
                     if t:
@@ -303,7 +267,7 @@ class BragdTagger:
 
                 # ADP Case
                 elif pc == "D":
-                    c = self._get_feat_val(bin_vec, "case", 37, 41)
+                    c = self._get_feat_val(bin_vec, "case")
                     if c:
                         morph_dict["Case"] = c.capitalize()
 
